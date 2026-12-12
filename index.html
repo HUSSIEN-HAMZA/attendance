@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حضور الموظفين</title>
+<meta name="claude:search" content="Arabic attendance tracker for employees. Tap an employee to see daily check-in, check-out, total hours and salary advances. Teal and white mobile layout. Similar to a timesheet app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF3F5;--card:#fff;--ink:#14232B;--mute:#5E7480;--line:#D9E3E8;--acc:#0E7C86;--accbg:#DDF1F3;--adv:#B35F00;--advbg:#FDEBD3;--ok:#1E7A46;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1A1F;--card:#17262D;--ink:#E8F1F4;--mute:#92A8B2;--line:#27404A;--acc:#4FC3CE;--accbg:#12373D;--adv:#F0A458;--advbg:#3A2A14;--ok:#5ED08E}}
+:root[data-theme="dark"]{--bg:#0F1A1F;--card:#17262D;--ink:#E8F1F4;--mute:#92A8B2;--line:#27404A;--acc:#4FC3CE;--accbg:#12373D;--adv:#F0A458;--advbg:#3A2A14;--ok:#5ED08E}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif;font-size:16px}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;font-weight:800;margin:6px 0 14px}
+.row{display:flex;align-items:center;gap:10px}
+.emp{width:100%;text-align:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:12px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-weight:800;flex:none}
+.grow{flex:1;min-width:0}.nm{font-weight:600}.sub{font-size:13px;color:var(--mute)}
+.pill{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--line);color:var(--mute);white-space:nowrap}
+.pill.in{background:var(--accbg);color:var(--acc)}.pill.adv{background:var(--advbg);color:var(--adv)}
+button.b{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--acc);color:#fff;flex:1}
+button.b.alt{background:var(--advbg);color:var(--adv)}button.b.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.back{background:none;border:0;font:inherit;color:var(--acc);font-weight:600;cursor:pointer;padding:6px 0}
+.sum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.sum b{display:block;font-size:20px;font-weight:800}.sum span{font-size:12px;color:var(--mute)}
+.day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.day .d{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+.day .t{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:14px}
+.day .t small{display:block;color:var(--mute);font-size:12px}
+.hrs{color:var(--ok);font-weight:800}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+.bar{display:flex;gap:8px;margin:12px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+var KEY='att_v1', mem=null;
+function pad(n){return String(n).padStart(2,'0')}
+function dk(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function seed(){
+  var now=new Date(), mk=function(off,h1,m1,h2,m2,adv){var d=new Date(now);d.setDate(d.getDate()-off);
+    var a=new Date(d);a.setHours(h1,m1,0,0);var b=new Date(d);b.setHours(h2,m2,0,0);
+    var o={in:a.getTime(),out:b.getTime()};if(adv)o.adv=adv;return [dk(d),o]};
+  var e=function(id,name,list){var days={};list.forEach(function(x){days[x[0]]=x[1]});return{id:id,name:name,days:days}};
+  return {emps:[
+    e(1,'أحمد محمد',[mk(1,9,0,17,30),mk(2,9,10,17,0,500),mk(3,8,55,16,45)]),
+    e(2,'سارة علي',[mk(1,9,30,18,0),mk(2,9,0,17,15),mk(4,9,5,17,0)]),
+    e(3,'محمود حسن',[mk(1,10,0,16,0,300),mk(3,9,45,17,20)])
+  ],next:4};
+}
+function load(){
+  if(mem) return mem;
+  try{var s=localStorage.getItem(KEY);if(s){mem=JSON.parse(s);return mem}}catch(e){}
+  mem=seed();return mem;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}}
+function tm(ts){if(!ts)return '—';var d=new Date(ts),h=d.getHours(),p=h>=12?'م':'ص';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+p}
+function adjm(o){return (o&&o.adj||[]).reduce(function(s,a){return s+a.m},0)}
+function hrs(o){return (o&&o.in&&o.out?(o.out-o.in)/3600000:0)+adjm(o)/60}
+function adjHtml(o){return (o.adj||[]).map(function(a){return '<div class="sub" style="margin-top:6px;color:'+(a.m<0?'var(--adv)':'var(--ok)')+'">'+(a.m<0?'خصم ':'إضافة ')+fh(Math.abs(a.m)/60)+(a.r?' – '+esc(a.r):'')+'</div>'}).join('')}
+function fh(h){var m=Math.round(Math.abs(h)*60);return (h<0&&m?'-':'')+Math.floor(m/60)+'س '+pad(m%60)+'د'}
+var AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function monthStats(e){var h=0,a=0,c=0;
+  Object.keys(e.days).forEach(function(k){var o=e.days[k];if(!o.p){h+=hrs(o);if(o.adv){a+=o.adv;c++}}});return{h:h,a:a,c:c}}
+function fresh(e,t){var x=e.days[t];if(x&&x.p){e.days[t+'~'+x.p]=x;delete e.days[t];x=null}return x||(e.days[t]={})}
+function settle(e){var id=Date.now(),h=0,a=0,n=0;
+  Object.keys(e.days).forEach(function(k){var o=e.days[k];if(!o.p&&!(o.in&&!o.out)){o.p=id;h+=hrs(o);a+=o.adv||0;n++}});
+  if(!n)return detail(e.id);
+  (e.hist=e.hist||[]).push({id:id,at:id,h:h,a:a,n:n});save();detail(e.id)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var cur=null, app=document.getElementById('app');
+
+function home(){
+  cur=null;var db=load(),t=dk(new Date());
+  var h='<h1>الموظفين</h1>';
+  db.emps.forEach(function(e){
+    var td=e.days[t]&&!e.days[t].p?e.days[t]:null,st=td&&td.in&&!td.out?'<span class="pill in">موجود الآن</span>':(td&&td.out?'<span class="pill">انصرف</span>':'<span class="pill">لم يحضر</span>');
+    var s=monthStats(e);
+    h+='<button class="emp" data-id="'+e.id+'"><div class="av">'+esc(e.name.charAt(0))+'</div><div class="grow"><div class="nm">'+esc(e.name)+'</div><div class="sub">الفترة الحالية: '+fh(s.h)+(s.a?' · سلف '+s.a:'')+'</div></div>'+st+'</button>';
+  });
+  h+='<div class="bar"><button class="b ghost" id="add">+ إضافة موظف</button></div><div class="bar"><button class="b ghost" id="bk1">نسخة احتياطية</button><button class="b ghost" id="clr">مسح كل البيانات</button></div>';
+  app.innerHTML=h;
+  app.querySelectorAll('.emp').forEach(function(b){b.onclick=function(){detail(+b.dataset.id)}});
+  document.getElementById('add').onclick=openAdd;
+  document.getElementById('bk1').onclick=backup;
+  document.getElementById('clr').onclick=function(){
+    var b=this;if(b.dataset.s!=='1'){b.dataset.s='1';b.textContent='اضغط تاني للتأكيد';return}
+    mem={emps:[],next:1};save();home();
+  };
+}
+function backup(){
+  var box=document.createElement('div');
+  box.innerHTML='<div class="day" style="margin-top:12px"><div class="sub" style="margin-bottom:8px">انسخ النص ده واحفظه في Notes. للاسترجاع الصق النص هنا واضغط استرجاع.</div><textarea id="tx" rows="6" style="width:100%;font:12px monospace;direction:ltr;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"></textarea><div class="bar" style="margin-bottom:0"><button class="b" id="rs">استرجاع</button><button class="b ghost" id="cx">إغلاق</button></div></div>';
+  app.appendChild(box);var t=box.querySelector('#tx');t.value=JSON.stringify(load());t.select();
+  box.querySelector('#cx').onclick=function(){box.remove()};
+  box.querySelector('#rs').onclick=function(){try{var o=JSON.parse(t.value);if(!o.emps)throw 0;mem=o;save();home()}catch(e){t.value='النص غير صالح'}};
+}
+function openAdd(){
+  var box=document.createElement('div');
+  box.innerHTML='<div class="day" style="margin-top:12px"><input id="nn" placeholder="اسم الموظف" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"><div class="bar" style="margin-bottom:0"><button class="b" id="ok">حفظ</button><button class="b ghost" id="cx">إلغاء</button></div></div>';
+  app.appendChild(box);var i=box.querySelector('#nn');i.focus();
+  box.querySelector('#cx').onclick=function(){box.remove()};
+  box.querySelector('#ok').onclick=function(){var v=i.value.trim();if(!v)return;var db=load();db.emps.push({id:db.next++,name:v,days:{}});save();home()};
+}
+function detail(id){
+  cur=id;var db=load(),e=db.emps.filter(function(x){return x.id===id})[0],t=dk(new Date()),td=e.days[t]&&!e.days[t].p?e.days[t]:null,s=monthStats(e);
+  var canIn=!td||!td.in, canOut=td&&td.in&&!td.out;
+  var h='<div class="top"><button class="back" id="bk">‹ رجوع</button></div><h1>'+esc(e.name)+'</h1>'+
+  '<div class="sum"><div><b>'+fh(s.h)+'</b><span>ساعات الفترة</span></div><div><b>'+s.a+'</b><span>إجمالي السلف</span></div><div><b>'+Object.keys(e.days).filter(function(k){return !e.days[k].p&&e.days[k].in}).length+'</b><span>أيام حضور</span></div></div>'+
+  '<div class="bar"><button class="b" id="pi">'+(canIn?'تسجيل حضور الآن':(canOut?'تسجيل انصراف الآن':'تم انصراف اليوم'))+'</button><button class="b alt" id="ad">سلفة اليوم</button></div><div class="bar"><button class="b ghost" id="mn">خصم وقت</button><button class="b ghost" id="pl">إضافة وقت</button></div><div class="bar"><button class="b ghost" id="pd">+ إضافة يوم سابق</button></div><div class="bar"><button class="b ghost" id="pay">تم القبض – ابدأ فترة جديدة</button></div>';
+  var keys=Object.keys(e.days).filter(function(k){return !e.days[k].p}).sort().reverse();
+  if(!keys.length)h+='<div class="empty">لا توجد أيام في الفترة الحالية</div>';
+  keys.forEach(function(k){
+    var o=e.days[k],d=new Date(k.slice(0,10)+'T12:00:00');
+    h+='<div class="day"><div class="d"><span>'+AR[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+'</span>'+(o.adv?'<span class="pill adv">أخد سلفة '+o.adv+'</span>':'<span class="pill">بدون سلفة</span>')+'</div>'+
+    '<div class="t"><div><small>حضور</small>'+tm(o.in)+'</div><div><small>انصراف</small>'+tm(o.out)+'</div><div><small>الساعات</small><span class="hrs">'+(o.out||o.adj?fh(hrs(o)):'—')+'</span></div></div>'+adjHtml(o)+'<button class="back edt" data-k="'+k+'" style="font-size:13px">تعديل الوقت</button></div>';
+  });
+  var hs=(e.hist||[]).slice().reverse();
+  if(hs.length){h+='<h1 style="font-size:18px;margin-top:22px">الفترات السابقة</h1>';
+    hs.forEach(function(p){
+      var ks=Object.keys(e.days).filter(function(k){return e.days[k].p===p.id}).sort().reverse(),d0=new Date(p.at);
+      h+='<details class="day"><summary style="cursor:pointer;font-weight:600">قبض '+d0.getDate()+'/'+(d0.getMonth()+1)+'/'+d0.getFullYear()+' <span class="pill in">خالص</span><div class="sub">'+fh(p.h)+' · '+p.n+' يوم · سلف '+p.a+'</div></summary>';
+      ks.forEach(function(k){var o=e.days[k],d=new Date(k.slice(0,10)+'T12:00:00');
+        h+='<div class="t" style="margin-top:8px;font-size:13px"><div><small>'+AR[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+'</small>'+tm(o.in)+' - '+tm(o.out)+'</div><div><small>الساعات</small>'+(o.out||o.adj?fh(hrs(o)):'—')+'</div><div><small>سلفة</small>'+(o.adv||'لا')+'</div></div>'+adjHtml(o)});
+      h+='</details>'})}
+  app.innerHTML=h;
+  document.getElementById('bk').onclick=home;
+  var pb=document.getElementById('pay');
+  pb.onclick=function(){if(pb.dataset.s!=='1'){pb.dataset.s='1';pb.textContent='اضغط تاني لتأكيد القبض';return}settle(e)};
+  document.getElementById('pd').onclick=function(){addDay(e,t)};
+  document.getElementById('mn').onclick=function(){adjForm(e,t,-1)};
+  document.getElementById('pl').onclick=function(){adjForm(e,t,1)};
+  app.querySelectorAll('.edt').forEach(function(b){b.onclick=function(){editForm(e,b)}});
+  document.getElementById('pi').onclick=function(){
+    var o=fresh(e,t);
+    if(canIn)o.in=Date.now();else if(canOut)o.out=Date.now();else return;
+    save();detail(id)};
+  document.getElementById('ad').onclick=function(){advForm(e,t)};
+}
+function advForm(e,t){
+  var box=document.createElement('div');
+  box.innerHTML='<div class="day"><input id="am" type="number" inputmode="numeric" placeholder="مبلغ السلفة" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"><div class="bar" style="margin-bottom:0"><button class="b alt" id="ok">حفظ السلفة</button><button class="b ghost" id="cx">إلغاء</button></div></div>';
+  var ref=app.querySelector('.bar');ref.after(box);var i=box.querySelector('#am');i.focus();
+  box.querySelector('#cx').onclick=function(){box.remove()};
+  box.querySelector('#ok').onclick=function(){var v=+i.value;if(!(v>0))return;var o=fresh(e,t);o.adv=(o.adv||0)+v;save();detail(e.id)};
+}
+var FST='font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%';
+function adjForm(e,t,sg){
+  var old=document.getElementById('af');if(old)old.remove();
+  var box=document.createElement('div');box.id='af';
+  box.innerHTML='<div class="day"><div class="d"><span>'+(sg<0?'خصم وقت':'إضافة وقت')+'</span></div><div class="row"><input id="ah" type="number" inputmode="numeric" min="0" placeholder="ساعات" style="'+FST+'"><input id="am2" type="number" inputmode="numeric" min="0" placeholder="دقائق" style="'+FST+'"></div><input id="ar" placeholder="السبب (جه متأخر، مشي بدري، شغل إضافي)" style="'+FST+';margin-top:8px"><div class="bar" style="margin-bottom:0"><button class="b'+(sg<0?' alt':'')+'" id="ok">حفظ</button><button class="b ghost" id="cx">إلغاء</button></div></div>';
+  document.getElementById('mn').parentNode.after(box);
+  box.querySelector('#ah').focus();
+  box.querySelector('#cx').onclick=function(){box.remove()};
+  box.querySelector('#ok').onclick=function(){
+    var m=(+box.querySelector('#ah').value||0)*60+(+box.querySelector('#am2').value||0);if(!(m>0))return;
+    var o=fresh(e,t);(o.adj=o.adj||[]).push({m:m*sg,r:box.querySelector('#ar').value.trim()});save();detail(e.id)};
+}
+function editForm(e,b){
+  var k=b.dataset.k,o=e.days[k],card=b.parentNode;if(card.querySelector('.ef'))return;
+  var tv=function(ts){if(!ts)return '';var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+  var f=document.createElement('div');f.className='ef';
+  f.innerHTML='<div class="row" style="margin-top:8px"><label class="sub grow">حضور<input type="time" class="ei" value="'+tv(o.in)+'" style="'+FST+'"></label><label class="sub grow">انصراف<input type="time" class="eo" value="'+tv(o.out)+'" style="'+FST+'"></label></div><div class="bar" style="margin:8px 0 0"><button class="b" id="es">حفظ التعديل</button><button class="b ghost" id="ec">إلغاء</button></div>';
+  card.appendChild(f);
+  f.querySelector('#ec').onclick=function(){f.remove()};
+  f.querySelector('#es').onclick=function(){
+    var day=k.slice(0,10),a=f.querySelector('.ei').value,z=f.querySelector('.eo').value;
+    var ai=a?new Date(day+'T'+a+':00').getTime():null,zo=z?new Date(day+'T'+z+':00').getTime():null;
+    if(ai&&zo&&zo<=ai)zo+=86400000;
+    if(ai)o.in=ai;else delete o.in;
+    if(zo)o.out=zo;else delete o.out;
+    save();detail(e.id)};
+}
+function addDay(e,t){
+  var old=document.getElementById('af');if(old)old.remove();
+  var y=new Date();y.setDate(y.getDate()-1);
+  var box=document.createElement('div');box.id='af';
+  box.innerHTML='<div class="day"><div class="d"><span>إضافة يوم سابق</span></div><label class="sub">التاريخ<input id="dd" type="date" max="'+t+'" value="'+dk(y)+'" style="'+FST+'"></label><div class="row" style="margin-top:8px"><label class="sub grow">حضور<input type="time" class="ei" style="'+FST+'"></label><label class="sub grow">انصراف<input type="time" class="eo" style="'+FST+'"></label></div><input id="dv" type="number" inputmode="numeric" placeholder="سلفة في اليوم ده (اختياري)" style="'+FST+';margin-top:8px"><div class="bar" style="margin:8px 0 0"><button class="b" id="ok">حفظ اليوم</button><button class="b ghost" id="cx">إلغاء</button></div></div>';
+  document.getElementById('pd').parentNode.after(box);
+  box.querySelector('#cx').onclick=function(){box.remove()};
+  box.querySelector('#ok').onclick=function(){
+    var day=box.querySelector('#dd').value,a=box.querySelector('.ei').value,z=box.querySelector('.eo').value,v=+box.querySelector('#dv').value||0;
+    if(!day||day>t||(!a&&!(v>0)))return;
+    var ai=a?new Date(day+'T'+a+':00').getTime():null,zo=z?new Date(day+'T'+z+':00').getTime():null;
+    if(ai&&zo&&zo<=ai)zo+=86400000;
+    var key=day;if(e.days[key]&&e.days[key].p)key=day+'~'+Date.now();
+    var o=e.days[key]||(e.days[key]={});
+    if(ai)o.in=ai;if(zo)o.out=zo;if(v>0)o.adv=(o.adv||0)+v;
+    save();detail(e.id)};
+}
+home();
+</script>
+</body>
+</html>
